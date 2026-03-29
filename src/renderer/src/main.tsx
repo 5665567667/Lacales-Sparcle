@@ -23,7 +23,7 @@ if (rootElement) {
         options={{
           api_host: "https://us.i.posthog.com",
           capture_exceptions: true,
-          debug: import.meta.env.MODE === "development",
+          debug: import.meta.env.MODE === "Разработчики",
         }}
       >
         <HashRouter>
