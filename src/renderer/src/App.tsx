@@ -22,7 +22,7 @@ function App() {
   )
   useEffect(() => {
     const applyTheme = (theme) => {
-      document.body.classList.remove("light", "purple", "dark", "gray", "classic")
+      document.body.classList.remove("Светлая", "Фиолетовая", "Черная", "серая", "Классическая")
       if (theme === "system" || !theme) {
         const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
           ? "dark"
