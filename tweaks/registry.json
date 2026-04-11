@@ -1,5 +1,5 @@
 {
-  "version": "2026-01-23T02:54:20.634Z",
+  "version": "2026-03-13T22:19:25.019Z",
   "tweaks": [
     {
       "id": "24-hour-clock",
@@ -37,7 +37,7 @@
       ],
       "recommended": true,
       "reversible": false,
-      "updatedversion": "2.9.0",
+      "updatedversion": "2.14.0",
       "docsurl": "https://docs.getsparkle.net/tweaks/debloat-windows",
       "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/debloat-windows/meta.json"
     },
@@ -65,6 +65,19 @@
       "reversible": true,
       "docsurl": "https://docs.getsparkle.net/tweaks/disable-background-ms-store-apps",
       "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-background-ms-store-apps/meta.json"
+    },
+    {
+      "id": "consumer-features",
+      "title": "Disable Consumer Features",
+      "description": "Prevents Windows from automatically installing games, third-party apps, or app links from the Microsoft Store.",
+      "category": [
+        "Privacy"
+      ],
+      "recommended": false,
+      "reversible": true,
+      "addedversion": "2.14.1",
+      "docsurl": "https://docs.getsparkle.net/tweaks/disable-consumer-features",
+      "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-consumer-features/meta.json"
     },
     {
       "id": "disable-copilot",
@@ -162,7 +175,7 @@
       "category": [
         "Privacy"
       ],
-      "recommended": false,
+      "recommended": true,
       "reversible": true,
       "docsurl": "https://docs.getsparkle.net/tweaks/disable-location-tracking",
       "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-location-tracking/meta.json"
@@ -191,6 +204,33 @@
       "reversible": true,
       "docsurl": "https://docs.getsparkle.net/tweaks/disable-mouse-acceleration",
       "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-mouse-acceleration/meta.json"
+    },
+    {
+      "id": "disable-windows-recall",
+      "title": "Disable Windows Recall",
+      "description": "Disables the Windows Recall feature for better privacy.",
+      "category": [
+        "Privacy"
+      ],
+      "recommended": false,
+      "reversible": true,
+      "addedversion": "2.14.2",
+      "docsurl": "https://docs.getsparkle.net/tweaks/disable-recall",
+      "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-recall/meta.json"
+    },
+    {
+      "id": "disable-telemetry",
+      "title": "Disable Telemetry",
+      "description": "Disables Windows telemetry and data collection for improved privacy and performance.",
+      "category": [
+        "Privacy",
+        "Performance"
+      ],
+      "recommended": true,
+      "reversible": true,
+      "addedversion": "2.14.0",
+      "docsurl": "https://docs.getsparkle.net/tweaks/disable-telemetry",
+      "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/disable-telemetry/meta.json"
     },
     {
       "id": "disable-wifi-sense",
@@ -454,6 +494,19 @@
       "reversible": true,
       "docsurl": "https://docs.getsparkle.net/tweaks/ultimate-performance-plan",
       "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/ultimate-performance-plan/meta.json"
+    },
+    {
+      "id": "wpbt",
+      "title": "Disable Windows Platform Binary Table",
+      "description": "Prevents your computer vendor from executing programs at boot, reducing potential security risks.",
+      "category": [
+        "Privacy"
+      ],
+      "recommended": false,
+      "reversible": true,
+      "addedversion": "2.14.1",
+      "docsurl": "https://docs.getsparkle.net/tweaks/wpbt",
+      "source": "https://github.com/Parcoil/Sparkle/blob/v2/tweaks/wpbt/meta.json"
     }
   ]
 }

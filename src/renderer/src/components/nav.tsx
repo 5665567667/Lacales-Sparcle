@@ -33,7 +33,7 @@ const tabIcons = {
 }
 
 const tabs = {
-  home: { label: "Dashboard", path: "/" },
+  home: { label: "Home", path: "/" },
   tweaks: { label: "Tweaks", path: "/tweaks" },
   utilities: { label: "Utilities", path: "/utilities" },
   clean: { label: "Cleaner", path: "/clean" },
@@ -126,9 +126,9 @@ function Nav({ collapsed }) {
         >
           <span
             className={`flex text-center items-center gap-2 text-red-500 ${collapsed ? "justify-center" : ""}`}
-            title="Restart Windows"
+            title="Restart Windows to apply some changes"
           >
-            <RefreshCw size={16} /> {!collapsed && "Restart Now"}
+            <RefreshCw size={16} /> {!collapsed && "Restart Required"}
           </span>
         </button>
       )}
