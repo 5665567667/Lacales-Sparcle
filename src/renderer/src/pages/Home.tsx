@@ -11,9 +11,6 @@ import Greeting from "@/components/greeting"
 import { MonitorCog } from "lucide-react"
 import { Wrench } from "lucide-react"
 import Card from "@/components/ui/Card"
-import { Download } from "lucide-react"
-import { X } from "lucide-react"
-import { toast } from "react-toastify"
 function Home() {
   const systemInfo = useSystemStore((state) => state.systemInfo)
   const setSystemInfo = useSystemStore((state) => state.setSystemInfo)
@@ -35,16 +32,6 @@ function Home() {
       return cached ? JSON.parse(cached) : []
     } catch {
       return []
-    }
-  })
-  const [wingetInstalled, setWingetInstalled] = useState(true)
-  const [wingetChecking, setWingetChecking] = useState(false)
-  const [wingetInstalling, setWingetInstalling] = useState(false)
-  const [wingetWarningDismissed, setWingetWarningDismissed] = useState(() => {
-    try {
-      return localStorage.getItem("sparkle:winget-warning-dismissed") === "true"
-    } catch {
-      return false
     }
   })
 
@@ -125,55 +112,6 @@ function Home() {
     return () => cancelIdleCallback(idleHandle)
   }, [])
 
-  const checkWinget = async () => {
-    setWingetChecking(true)
-    try {
-      const result = await invoke({ channel: "check-winget" })
-      if (result.success) {
-        setWingetInstalled(result.installed)
-      } else {
-        console.warn("Failed to check Winget status:", result.error)
-        setWingetInstalled(false)
-      }
-    } catch (error) {
-      console.error("Error checking Winget:", error)
-      setWingetInstalled(false)
-    } finally {
-      setWingetChecking(false)
-    }
-  }
-
-  const installWinget = async () => {
-    setWingetInstalling(true)
-    try {
-      await invoke({ channel: "install-winget" })
-      toast.success("Winget installation completed!")
-      await checkWinget()
-    } catch (error) {
-      console.error("Error installing Winget:", error)
-      toast.error("Failed to install Winget. Please try again.")
-    } finally {
-      setWingetInstalling(false)
-    }
-  }
-
-  const dismissWingetWarning = () => {
-    setWingetWarningDismissed(true)
-    try {
-      localStorage.setItem("sparkle:winget-warning-dismissed", "true")
-    } catch (error) {
-      console.error("Failed to save winget warning dismissal:", error)
-    }
-  }
-
-  useEffect(() => {
-    const idleHandle = requestIdleCallback(() => {
-      checkWinget()
-    })
-
-    return () => cancelIdleCallback(idleHandle)
-  }, [])
-
   const formatBytes = (bytes) => {
     if (bytes === 0 || !bytes) return "0 GB"
     return (bytes / 1024 / 1024 / 1024).toFixed(2) + " GB"
@@ -190,7 +128,9 @@ function Home() {
               aria-label="loading"
             ></div>
           </div>
-          <div className="text-sparkle-text-secondary">Loading system information...</div>
+          <div className="text-sparkle-text-secondary">
+            Loading system information... This may take a while depending on your system.
+          </div>
           <p className="text-sm text-sparkle-primary">
             You may use other parts of sparkle while this loads
           </p>
@@ -222,10 +162,17 @@ function Home() {
             iconColor="text-teal-500"
             title="GPU"
             subtitle="Graphics Information"
-            items={[
-              { label: "Model", value: systemInfo?.gpu_model || "Unknown" },
-              { label: "VRAM", value: systemInfo?.vram || "Unknown" },
-            ]}
+            items={
+              systemInfo?.hasGPU
+                ? [
+                    { label: "Model", value: systemInfo?.gpu_model || "Unknown" },
+                    { label: "VRAM", value: systemInfo?.vram || "Unknown" },
+                  ]
+                : [
+                    { label: "Model", value: systemInfo?.integrated_gpu || "Unknown" },
+                    { label: "Type", value: "Integrated" },
+                  ]
+            }
           />
 
           <InfoCard
@@ -269,55 +216,13 @@ function Home() {
             iconBgColor="bg-green-500/10"
             iconColor="text-green-500"
             title="Tweaks"
-            subtitle="Tweaks Status"
+            subtitle="Applied Tweaks"
             items={[
               { label: "Available Tweaks", value: `${tweakInfo?.length || 0} Tweaks` },
               { label: "Active Tweaks", value: `${activeTweaks.length || 0} Active` },
             ]}
           />
         </div>
-        {!wingetInstalled && !wingetWarningDismissed && (
-          <Card className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 w-full mt-4 flex gap-4 items-center relative">
-            <div className="p-3 bg-amber-500/10 rounded-lg">
-              <Download className="text-amber-500" size={24} />
-            </div>
-            <div className="flex-1">
-              <h1 className="font-medium text-sparkle-text">Winget Not Installed</h1>
-              <p className="text-sparkle-text-secondary">
-                Winget is required to install apps from the Apps page. Click the button to install
-                it.
-              </p>
-            </div>
-            <div className="ml-auto flex gap-2 items-center">
-              <Button
-                variant="outline"
-                className="flex items-center gap-2 border-amber-500/20 hover:bg-amber-500/10"
-                onClick={installWinget}
-                disabled={wingetInstalling || wingetChecking}
-              >
-                {wingetInstalling ? (
-                  <>
-                    <div className="animate-spin inline-block w-4 h-4 border-[2px] border-current border-t-transparent rounded-full" />
-                    Installing...
-                  </>
-                ) : wingetChecking ? (
-                  <>Checking...</>
-                ) : (
-                  <>
-                    <Download size={18} /> Install Winget
-                  </>
-                )}
-              </Button>
-              <button
-                onClick={dismissWingetWarning}
-                className="p-1 text-sparkle-text-secondary hover:text-sparkle-text transition-colors"
-                aria-label="Dismiss warning"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          </Card>
-        )}
         <Card className="bg-sparkle-card backdrop-blur-xs rounded-xl border border-sparkle-border hover:shadow-xs overflow-hidden p-3 w-full mt-4 flex gap-4 items-center">
           <div className="p-3 bg-green-500/10 rounded-lg items-center justify-center text-center">
             <Wrench className="text-green-500" size={24} />
@@ -325,12 +230,12 @@ function Home() {
           <div>
             <h1 className="font-medium text-sparkle-text">PC Running slow?</h1>
             <p className="text-sparkle-text-secondary">
-              Try Using Tweaks to improve system performance
+              Try Using Tweaks to improve system performance and privacy.
             </p>
           </div>
           <div className="ml-auto">
             <Button variant="outline" className="flex items-center gap-2" onClick={goToTweaks}>
-              <Zap size={18} /> Tweaks
+              <Zap size={18} /> Visit Tweaks
             </Button>
           </div>
         </Card>

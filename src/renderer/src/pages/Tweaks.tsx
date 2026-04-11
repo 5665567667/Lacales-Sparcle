@@ -10,6 +10,8 @@ import {
   Zap,
   Paintbrush,
   ExternalLink,
+  Check,
+  ShieldCheck,
 } from "lucide-react"
 import { toast } from "react-toastify"
 import RootDiv from "@/components/rootdiv"
@@ -20,8 +22,8 @@ import useRestartStore from "@/store/restartState"
 import useSystemStore from "@/store/systemInfo"
 import Button from "@/components/ui/button"
 import Toggle from "@/components/ui/Toggle"
+import Checkbox from "@/components/ui/Checkbox"
 import log from "electron-log/renderer"
-import posthog from "posthog-js"
 import Card from "@/components/ui/Card"
 import { Gpu, Plus, RefreshCw } from "lucide-react"
 import { LargeInput } from "@/components/ui/input"
@@ -38,6 +40,10 @@ function Tweaks() {
   const [modalContent, setModalContent] = useState<string | boolean | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedTweak, setSelectedTweak] = useState<Tweak | null>(null)
+  const [isRecommendedModalOpen, setIsRecommendedModalOpen] = useState(false)
+  const [recommendedTweaksToApply, setRecommendedTweaksToApply] = useState<Tweak[]>([])
+  const [selectedRecommendedTweaks, setSelectedRecommendedTweaks] = useState<Set<string>>(new Set())
+  const [isApplyingRecommended, setIsApplyingRecommended] = useState(false)
 
   const { setNeedsRestart } = useRestartStore()
   const systemInfo = useSystemStore((state) => state.systemInfo)
@@ -138,9 +144,6 @@ function Tweaks() {
           isLoading: false,
           autoClose: 3000,
         })
-        posthog.capture("tweak_applied", {
-          tweak_name: tweak.name,
-        })
       } else {
         await invoke({
           channel: "tweak:unapply",
@@ -154,9 +157,6 @@ function Tweaks() {
           type: "info",
           isLoading: false,
           autoClose: 3000,
-        })
-        posthog.capture("tweak_unapplied", {
-          tweak_name: tweak.name,
         })
       }
     } catch (error) {
@@ -211,9 +211,6 @@ function Tweaks() {
         isLoading: false,
         autoClose: 3000,
       })
-      posthog.capture("tweak_applied", {
-        tweak_name: tweak.name,
-      })
     } catch (error) {
       console.error(`Error applying tweak ${tweak.title}:`, error)
       log.error(`Error applying tweak ${tweak.title}:`, error)
@@ -250,6 +247,62 @@ function Tweaks() {
     }
 
     await applyNonReversibleTweak(tweak, index)
+  }
+
+  const handleApplyRecommended = async () => {
+    const preset = presets[0]
+    const presetTweaks = tweaks.filter((t) => preset.tweaks.includes(t.name))
+    setRecommendedTweaksToApply(presetTweaks)
+    setSelectedRecommendedTweaks(new Set(presetTweaks.map((t) => t.name)))
+    setIsRecommendedModalOpen(true)
+  }
+
+  const applyRecommendedTweaks = async () => {
+    setIsApplyingRecommended(true)
+    setIsRecommendedModalOpen(false)
+
+    const newStates = { ...toggleStates }
+    const tweaksToApply = recommendedTweaksToApply.filter((t) =>
+      selectedRecommendedTweaks.has(t.name),
+    )
+
+    for (const tweak of tweaksToApply) {
+      const loadingToastId = toast.loading(`Applying tweak: ${tweak.title}`)
+
+      try {
+        newStates[tweak.name] = true
+        setToggleStates({ ...newStates })
+        await saveToggleStates(newStates)
+
+        await invoke({
+          channel: "tweak:apply",
+          payload: tweak.name,
+        })
+
+        if (tweak.restart) {
+          setNeedsRestart(true)
+        }
+
+        toast.update(loadingToastId, {
+          render: `Applied tweak: ${tweak.title}`,
+          type: "success",
+          isLoading: false,
+          autoClose: 3000,
+        })
+      } catch (error) {
+        console.error(`Error applying tweak ${tweak.title}:`, error)
+        log.error(`Error applying tweak ${tweak.title}:`, error)
+
+        toast.update(loadingToastId, {
+          render: `Failed to apply tweak: ${tweak.title}`,
+          type: "error",
+          isLoading: false,
+          autoClose: 3000,
+        })
+      }
+    }
+
+    setIsApplyingRecommended(false)
   }
 
   const categories = useMemo(
@@ -291,6 +344,26 @@ function Tweaks() {
     General: <Wrench className="w-4 h-4 text-blue-500" />,
   }
 
+  const presets = [
+    {
+      name: "Apply Recommended Tweaks",
+      description: "A balanced set of tweaks for everyday use.",
+      tweaks: [
+        "disable-telemetry",
+        "revert-context-menu",
+        "hide-taskview-and-widgets",
+        "set-win32-priority-separation",
+        "disable-copilot",
+        "enable-end-task-right-click",
+        "disable-location-tracking",
+        "disable-lockscreen-tips",
+        "optimize-network-settings",
+        "set-services-to-manual",
+        "wpbt",
+      ],
+    },
+  ]
+
   if (isLoading) {
     return (
       <RootDiv>
@@ -303,6 +376,62 @@ function Tweaks() {
 
   return (
     <>
+      <Modal open={isRecommendedModalOpen} onClose={() => setIsRecommendedModalOpen(false)}>
+        <div className="bg-sparkle-card border border-sparkle-border rounded-2xl p-6 max-w-xl w-full mx-4 max-h-2xl">
+          <h3 className="text-xl font-semibold text-sparkle-text mb-3">Apply Recommended Tweaks</h3>
+          <div className="text-sparkle-text-secondary text-sm leading-6 whitespace-pre-wrap max-h-64 overflow-y-auto custom-scrollbar mb-6">
+            Select the tweaks you want to apply:
+            <p className="text-xs text-orange-500 ">
+              Debloating windows is highly recommended. you can do it after you apply the recomended
+              tweaks. its not here because it has a UI
+            </p>
+            <ul className="mt-3 space-y-3">
+              {recommendedTweaksToApply.map((tweak) => (
+                <li
+                  key={tweak.name}
+                  className="flex flex-col rounded-lg border border-sparkle-border p-3 mr-2"
+                >
+                  <label className="flex items-center cursor-pointer">
+                    <Checkbox
+                      checked={selectedRecommendedTweaks.has(tweak.name)}
+                      onChange={(checked) => {
+                        const newSelected = new Set(selectedRecommendedTweaks)
+                        if (checked) newSelected.add(tweak.name)
+                        else newSelected.delete(tweak.name)
+                        setSelectedRecommendedTweaks(newSelected)
+                      }}
+                    />
+                    <h2 className="font-medium text-sparkle-text">{tweak.title}</h2>
+                  </label>
+
+                  {tweak.description && (
+                    <p className="ml-7 text-sm text-sparkle-text-secondary leading-snug">
+                      {tweak.description}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => setIsRecommendedModalOpen(false)}
+              disabled={isApplyingRecommended}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={applyRecommendedTweaks}
+              disabled={isApplyingRecommended || selectedRecommendedTweaks.size === 0}
+            >
+              {isApplyingRecommended
+                ? "Applying..."
+                : `Apply Selected (${selectedRecommendedTweaks.size})`}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <Modal
         open={isModalOpen}
         onClose={() => {
@@ -352,9 +481,6 @@ function Tweaks() {
                       isLoading: false,
                       autoClose: 3000,
                     })
-                    posthog.capture("tweak_applied", {
-                      tweak_name: selectedTweak.name,
-                    })
                   } catch (error) {
                     console.error(`Error applying tweak ${selectedTweak.title}:`, error)
                     log.error(`Error applying tweak ${selectedTweak.title}:`, error)
@@ -375,7 +501,7 @@ function Tweaks() {
         </div>
       </Modal>
       <RootDiv>
-        <div className="max-w-[1800px] mx-auto ">
+        <div className="max-w-450 mx-auto ">
           <div className="mb-4">
             <div className="space-y-4">
               <LargeInput
@@ -384,7 +510,6 @@ function Tweaks() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-
               <div className="flex flex-wrap items-center gap-2">
                 {categories.map((category) => (
                   <button
@@ -399,6 +524,20 @@ function Tweaks() {
                     {category}
                   </button>
                 ))}
+                <p className="text-sm text-sparkle-text-secondary ml-auto mr-2">
+                  Showing {sortedTweaks.length} of {tweaks.length} tweaks
+                </p>
+              </div>
+              <div>
+                {presets.length > 0 && tweaks.some((t) => presets[0].tweaks.includes(t.name)) && (
+                  <Button
+                    variant="secondary"
+                    onClick={handleApplyRecommended}
+                    disabled={isApplyingRecommended}
+                  >
+                    Apply Recommended Tweaks
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -409,15 +548,15 @@ function Tweaks() {
                 const originalIndex = tweaks.indexOf(tweak)
                 return (
                   <Card key={originalIndex} className=" p-0 h-52">
-                    <div className="p-5 flex flex-col h-[260px]">
+                    <div className="p-5 flex flex-col h-65">
                       <div className="flex items-center justify-between mb-3">
                         {tweak.category && (
                           <div className="flex items-center gap-2 flex-wrap">
                             <>
                               {tweak.warning && (
                                 <Tooltip content={tweak.warning} delay={0.3} side="right">
-                                  <div className="p-1.5 bg-red-900/50 rounded-lg hover:bg-red-900/80 transition-colors">
-                                    <AlertTriangle className="w-4 h-4 text-red-400" />
+                                  <div className="p-1.5 dark:bg-red-900/50 bg-red-300 rounded-lg hover:bg-red-800 dark:hover:bg-red-900/80 transition-colors">
+                                    <AlertTriangle className="w-4 h-4 dark:text-red-400 text-red-600 hover:text-white" />
                                   </div>
                                 </Tooltip>
                               )}
@@ -470,9 +609,40 @@ function Tweaks() {
                                   </div>
                                 </Tooltip>
                               ))}
+                              {tweak.risk && (
+                                <Tooltip
+                                  content={
+                                    tweak.risk === "safe" ? "Safe to use" : "Use with caution"
+                                  }
+                                  delay={0.3}
+                                  side="right"
+                                >
+                                  <div className="p-1.5 bg-sparkle-accent rounded-lg hover:bg-sparkle-bg transition-colors text-sparkle-text">
+                                    {tweak.risk === "safe" && (
+                                      <div className="flex gap-2">
+                                        <ShieldCheck className="w-4 h-4 text-green-500" />{" "}
+                                        <p className="text-xs">Safe</p>
+                                      </div>
+                                    )}
+                                    {tweak.risk === "risky" && (
+                                      <div className="flex gap-2">
+                                        <AlertTriangle className="w-4 h-4 text-red-500" />{" "}
+                                        <p className="text-xs">Risky</p>
+                                      </div>
+                                    )}
+                                    {tweak.risk === "caution" && (
+                                      <div className="flex gap-2">
+                                        <AlertTriangle className="w-4 h-4 text-yellow-500" />{" "}
+                                        <p className="text-xs">Caution</p>
+                                      </div>
+                                    )}
+                                  </div>
+                                </Tooltip>
+                              )}
                             </>
                           </div>
                         )}
+
                         <div className="flex items-center m-0 gap-2">
                           <Button
                             variant="secondary"

@@ -108,11 +108,11 @@ function Nav({ collapsed }) {
           >
             <div>{tabIcons[id]}</div>
             {!collapsed && <span className="text-sm">{label}</span>}
-            {!collapsed && id === "utilities" && (
+            {/* {!collapsed && id === "utilities" && (
               <span className="text-xs bg-sparkle-primary text-sparkle-bg px-1.5 py-0.5 rounded-full">
                 New
               </span>
-            )}
+            )} */}
           </Button>
         ))}
       </div>
@@ -126,9 +126,9 @@ function Nav({ collapsed }) {
         >
           <span
             className={`flex text-center items-center gap-2 text-red-500 ${collapsed ? "justify-center" : ""}`}
-            title="Restart Windows"
+            title="Restart Windows to apply some changes"
           >
-            <RefreshCw size={16} /> {!collapsed && "Restart Now"}
+            <RefreshCw size={16} /> {!collapsed && "Restart Required"}
           </span>
         </button>
       )}

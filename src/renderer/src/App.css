@@ -2,6 +2,7 @@
 layer(base);
 
 @import "tailwindcss";
+@import "tw-animate-css";
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -87,7 +88,7 @@ layer(base);
     --color-sparkle-text-dark: #d3dbe4;
     --color-sparkle-text-darker: #aab4c3;
     --color-sparkle-text-secondary: #7e92a9;
-    --color-sparkle-text-muted: #3b4658;
+    --color-sparkle-text-muted: #4b5970;
     --color-sparkle-card: #131c2c;
     --color-sparkle-border: #1f2a3d;
     --color-sparkle-border-secondary: #212f44;
@@ -153,7 +154,8 @@ layer(base);
 
 @layer base {
   html {
-    font-family: "Poppins", sans-serif;
+    font-family: "Poppins", "Noto Sans", sans-serif;
+    font-synthesis: none;
   }
 }
 @layer utilities {

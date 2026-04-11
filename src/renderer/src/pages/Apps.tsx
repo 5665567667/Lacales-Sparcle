@@ -17,6 +17,8 @@ import { Upload } from "lucide-react"
 import Card from "@/components/ui/Card"
 import { LargeInput } from "@/components/ui/input"
 import { Dropdown } from "@/components/ui/dropdown"
+import useAppInstallStore from "@/store/appInstallStore"
+import logo from "../../../../resources/sparklelogo.png"
 
 interface AppData {
   name: string
@@ -39,20 +41,9 @@ interface InvokeResult {
   error?: string
 }
 
-interface InstalledAppsResult {
-  success: boolean
-  installed: string[]
-  error?: string
-}
-
 function Apps() {
   const [search, setSearch] = useState("")
   const [selectedApps, setSelectedApps] = useState<string[]>([])
-  const [loading, setLoading] = useState("")
-  const [currentApp, setCurrentApp] = useState("")
-  const [totalApps, setTotalApps] = useState(0)
-  const [installedApps, setInstalledApps] = useState<string[]>([])
-  const [currentIndex, setCurrentIndex] = useState(0)
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [importedApps, setImportedApps] = useState<string[]>([])
   const [selectedImportedApps, setSelectedImportedApps] = useState<string[]>([])
@@ -67,6 +58,8 @@ function Apps() {
   const [chocolateyInstalled, setChocolateyInstalled] = useState<boolean>(true)
   const [chocolateyChecking, setChocolateyChecking] = useState<boolean>(false)
   const [chocolateyInstalling, setChocolateyInstalling] = useState<boolean>(false)
+
+  const { addApp, apps: installingApps, setAction } = useAppInstallStore()
 
   const router = useNavigate()
 
@@ -128,16 +121,6 @@ function Apps() {
       return acc
     }, {})
   }, [filteredApps])
-
-  const checkInstalledApps = () => {
-    invoke({
-      channel: "handle-apps",
-      payload: {
-        action: "check-installed",
-        apps: appsList.map((a) => a.id),
-      },
-    })
-  }
 
   const checkWinget = async (): Promise<void> => {
     setWingetChecking(true)
@@ -230,69 +213,8 @@ function Apps() {
     }
 
     loadApps()
-
-    const idleHandle = requestIdleCallback(() => {
-      try {
-        const item = window.localStorage.getItem("installedApps")
-        if (item) {
-          setInstalledApps(JSON.parse(item))
-        }
-      } catch (error) {
-        console.error("Failed to parse installedApps from localStorage", error)
-      }
-    })
-
-    checkInstalledApps()
     checkWinget()
     checkChocolatey()
-
-    const listeners = {
-      "install-progress": (_event: unknown, message: string) => {
-        console.log(message)
-        setCurrentApp(message)
-        setCurrentIndex((prev) => prev + 1)
-      },
-      "install-complete": () => {
-        setLoading("")
-        setCurrentApp("")
-        setCurrentIndex(0)
-        setTotalApps(0)
-        toast.success("Operation completed successfully!")
-        checkInstalledApps()
-      },
-      "install-error": () => {
-        setLoading("")
-        setCurrentApp("")
-        toast.error("There was an error during the operation. Please try again.")
-      },
-      "installed-apps-checked": (
-        _event: unknown,
-        { success, installed, error }: InstalledAppsResult,
-      ) => {
-        if (success) {
-          setInstalledApps(installed)
-          try {
-            window.localStorage.setItem("installedApps", JSON.stringify(installed))
-          } catch (err) {
-            console.error("Failed to save installed apps to localStorage", err)
-          }
-        } else {
-          console.error("Failed to check installed apps:", error)
-          toast.error("Could not verify installed apps.")
-        }
-      },
-    }
-
-    Object.entries(listeners).forEach(([channel, listener]) => {
-      window.electron.ipcRenderer.on(channel, listener)
-    })
-
-    return () => {
-      cancelIdleCallback(idleHandle)
-      Object.keys(listeners).forEach((channel) => {
-        window.electron.ipcRenderer.removeAllListeners(channel)
-      })
-    }
   }, [])
 
   useEffect(() => {
@@ -303,12 +225,17 @@ function Apps() {
   }, [source])
 
   const handleAppAction = async (type: string, appsToUse = selectedApps) => {
-    const actionVerb = type === "install" ? "Installing" : "Uninstalling"
-    setLoading(type)
+    if (appsToUse.length === 0) return
+
+    const actionType = type as "install" | "uninstall"
+    setAction(actionType)
+
+    appsToUse.forEach((appId) => {
+      const app = appsList.find((a) => getAppIdForSource(a) === appId)
+      addApp(appId, app?.name || appId)
+    })
 
     try {
-      if (appsToUse.length === 0) return
-
       invoke({
         channel: "handle-apps",
         payload: {
@@ -317,12 +244,9 @@ function Apps() {
           source: source,
         },
       })
-
-      setTotalApps(appsToUse.length)
-      setCurrentIndex(0)
     } catch (error) {
-      console.error(`Error ${actionVerb.toLowerCase()} apps:`, error)
-      log.error(`Error ${actionVerb.toLowerCase()} apps:`, error)
+      console.error(`Error ${type === "install" ? "installing" : "uninstalling"} apps:`, error)
+      log.error(`Error ${type === "install" ? "installing" : "uninstalling"} apps:`, error)
     }
   }
 
@@ -378,25 +302,6 @@ function Apps() {
             >
               Install Selected
             </Button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal open={!!loading} onClose={() => {}}>
-        <div className="bg-sparkle-card border border-sparkle-border rounded-2xl p-6 shadow-xl">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <div className="w-10 h-10 border-4 rounded-full animate-spin border-t-sparkle-primary border-sparkle-accent"></div>
-            </div>
-            <div>
-              <h3 className="text-lg font-medium text-sparkle-text">
-                {loading === "install" ? "Installing" : "Uninstalling"} {currentApp || "Apps"}
-                <p className="text-sm text-sparkle-text-secondary  mt-1 mb-1">
-                  {totalApps > 0 && ` (${currentIndex} of ${totalApps})`}
-                </p>
-              </h3>
-              <p className="text-sm text-sparkle-text-secondary">This may take a few moments</p>
-            </div>
           </div>
         </div>
       </Modal>
@@ -482,7 +387,7 @@ function Apps() {
         <div className="flex gap-3 mt-5 w-auto ml-1 mr-1">
           <Button
             className="text-sparkle-text flex gap-2"
-            disabled={selectedApps.length === 0 || loading !== ""}
+            disabled={selectedApps.length === 0 || installingApps.length > 0}
             onClick={() => handleAppAction("install")}
           >
             <Download className="w-5" />
@@ -491,7 +396,7 @@ function Apps() {
           <Button
             className="flex gap-2"
             variant="danger"
-            disabled={selectedApps.length === 0 || loading !== ""}
+            disabled={selectedApps.length === 0 || installingApps.length > 0}
             onClick={() => handleAppAction("uninstall")}
           >
             <Trash className="w-5" />
@@ -556,7 +461,7 @@ function Apps() {
             {Object.entries(appsByCategory).map(([category, apps]) => (
               <div key={category} className="space-y-4">
                 <h2 className="text-2xl text-sparkle-primary font-bold capitalize">{category}</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4 mr-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-4 mr-4">
                   {apps.map((app) => {
                     const appId = getAppIdForSource(app)
                     return (
@@ -574,6 +479,7 @@ function Apps() {
                                 <img
                                   src={app.icon}
                                   alt={app.name}
+                                  onError={(e) => (e.currentTarget.src = logo)}
                                   className="w-8 h-8 object-contain rounded-md"
                                 />
                               ) : (
@@ -592,11 +498,6 @@ function Apps() {
                               <p className="text-xs text-sparkle-text-secondary">ID: {appId}</p>
                             </div>
                           </div>
-                          {installedApps.includes(Array.isArray(app.id) ? app.id[0] : app.id) && (
-                            <div className="text-xs font-semibold text-sparkle-text bg-sparkle-accent py-1 px-2 rounded-full">
-                              Installed
-                            </div>
-                          )}
                           {app.link && (
                             <div onClick={(e) => e.stopPropagation()}>
                               <button

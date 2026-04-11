@@ -1,10 +1,16 @@
 import { app, ipcMain, BrowserWindow } from "electron"
 import { autoUpdater, UpdateInfo } from "electron-updater"
 
+const CHECK_INTERVAL = 5 * 60 * 1000
+
 export function initAutoUpdater(getMainWindow: () => BrowserWindow | null): void {
-  autoUpdater.autoDownload = false
+  autoUpdater.autoDownload = true
   autoUpdater.disableWebInstaller = false
   autoUpdater.autoInstallOnAppQuit = true
+
+  if (!app.isPackaged) {
+    autoUpdater.forceDevUpdateConfig = true
+  }
 
   autoUpdater.on("update-available", (info: UpdateInfo) => {
     const win = getMainWindow()
@@ -67,6 +73,9 @@ export function initAutoUpdater(getMainWindow: () => BrowserWindow | null): void
       return { ok: false, error: String(error) }
     }
   })
+
+  setTimeout(() => triggerAutoUpdateCheck(), 3000)
+  setInterval(() => triggerAutoUpdateCheck(), CHECK_INTERVAL)
 }
 
 export async function triggerAutoUpdateCheck(): Promise<void> {
